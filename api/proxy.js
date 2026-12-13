@@ -1,24 +1,27 @@
-const GDPS_BASES = [
-  "https://ps.fhgdps.com/gdps22",
-  "https://ps.fhgdps.com/gg000",
-  "https://ps.fhgdps.com/stargdps24",
-  "https://ps.fhgdps.com/tidals",
-  "https://ps.fhgdps.com/galaxygdps",
-  "https://ps.fhgdps.com/ultimate22",
-  "https://ps.fhgdps.com/nexusgdps",
-  "https://ps.fhgdps.com/voidgdps",
+const SERVERS = [
+  { base: "https://www.boomlings.com/database", ua: "" },
+  { base: "https://gdps.dimisaio.be/database", ua: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36" },
+  { base: "https://www.gdfun.net/database", ua: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36" },
+  { base: "https://gg000.ps.fhgdps.com", ua: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36" },
 ];
 
-const UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
+async function tryServer(srv, endpoint, search, method, bodyStr) {
+  const headers = {
+    "User-Agent": srv.ua,
+    "Accept": "*/*",
+  };
+  if (method === "POST") {
+    headers["Content-Type"] = "application/x-www-form-urlencoded";
+  }
 
-async function fetchFromGdps(base, endpoint, search, method, headers, bodyStr) {
-  const upstream = await fetch(`${base}/${endpoint}${search}`, {
+  const upstream = await fetch(`${srv.base}/${endpoint}${search}`, {
     method,
     headers,
     body: method === "POST" ? bodyStr : undefined,
     redirect: "follow",
-    signal: AbortSignal.timeout(4000),
+    signal: AbortSignal.timeout(3500),
   });
+
   if (!upstream.ok) throw new Error(`HTTP ${upstream.status}`);
   const buf = Buffer.from(await upstream.arrayBuffer());
   const text = buf.toString("utf8").trim();
@@ -41,21 +44,21 @@ module.exports = async function handler(req, res) {
 
   if (fullUrl.searchParams.get("test") === "1") {
     const report = await Promise.all(
-      GDPS_BASES.map(async (base) => {
+      SERVERS.map(async (srv) => {
         try {
-          const r = await fetch(`${base}/getGJLevels21.php`, {
+          const r = await fetch(`${srv.base}/getGJLevels21.php`, {
             method: "POST",
             headers: {
-              "User-Agent": UA,
+              "User-Agent": srv.ua,
               "Content-Type": "application/x-www-form-urlencoded",
             },
             body: "secret=Wmfd2893gb7&type=4&page=0",
-            signal: AbortSignal.timeout(4000),
+            signal: AbortSignal.timeout(3500),
           });
           const txt = await r.text();
-          return `[${r.status}] ${base} -> ${txt.slice(0, 50)}`;
+          return `[${r.status}] ${srv.base} -> ${txt.slice(0, 45)}`;
         } catch (e) {
-          return `[ERR] ${base} -> ${e.message}`;
+          return `[ERR] ${srv.base} -> ${e.message}`;
         }
       })
     );
@@ -91,20 +94,10 @@ module.exports = async function handler(req, res) {
   }
   const bodyStr = chunks.length > 0 ? Buffer.concat(chunks).toString("utf8") : undefined;
 
-  const headers = {
-    "User-Agent": UA,
-    "Accept": "*/*",
-  };
-  if (req.method === "POST") {
-    headers["Content-Type"] = "application/x-www-form-urlencoded";
-  }
-
   if (endpoint.endsWith(".php")) {
     try {
       const winnerBuf = await Promise.any(
-        GDPS_BASES.map((base) =>
-          fetchFromGdps(base, endpoint, search, req.method, headers, bodyStr)
-        )
+        SERVERS.map((srv) => tryServer(srv, endpoint, search, req.method, bodyStr))
       );
       res.setHeader("Content-Type", "text/plain; charset=utf-8");
       return res.status(200).send(winnerBuf);
@@ -117,10 +110,10 @@ module.exports = async function handler(req, res) {
   try {
     const upstream = await fetch(target, {
       method: req.method,
-      headers,
+      headers: { "User-Agent": "", "Accept": "*/*" },
       body: req.method === "POST" ? bodyStr : undefined,
       redirect: "follow",
-      signal: AbortSignal.timeout(5000),
+      signal: AbortSignal.timeout(4500),
     });
     const buf = Buffer.from(await upstream.arrayBuffer());
     res.setHeader("Content-Type", upstream.headers.get("content-type") || "application/octet-stream");
