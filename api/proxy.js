@@ -1,11 +1,12 @@
 const GDPS_BASES = [
+  "https://gdpseditor.com/database",
   "https://gg000.ps.fhgdps.com/database",
-  "https://gg000.ps.fhgdps.com",
   "https://stargdps24.ps.fhgdps.com/database",
-  "https://stargdps24.ps.fhgdps.com",
   "https://tidals.ps.fhgdps.com/database",
-  "https://tidals.ps.fhgdps.com",
+  "https://galaxygdps.ps.fhgdps.com/database",
 ];
+
+const UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
 
 module.exports = async function handler(req, res) {
   res.setHeader("Access-Control-Allow-Origin", "*");
@@ -17,8 +18,31 @@ module.exports = async function handler(req, res) {
   }
 
   const fullUrl = new URL(req.url, "http://localhost");
-  let target = fullUrl.searchParams.get("url");
 
+  // Modo diagnóstico: abrir /api/proxy?test=1 en el navegador
+  if (fullUrl.searchParams.get("test") === "1") {
+    const report = [];
+    for (const base of GDPS_BASES) {
+      try {
+        const r = await fetch(`${base}/getGJLevels21.php`, {
+          method: "POST",
+          headers: {
+            "User-Agent": UA,
+            "Content-Type": "application/x-www-form-urlencoded",
+          },
+          body: "secret=Wmfd2893gb7&type=4&page=0",
+        });
+        const txt = await r.text();
+        report.push(`[${r.status}] ${base} -> ${txt.slice(0, 45)}`);
+      } catch (e) {
+        report.push(`[ERR] ${base} -> ${e.message}`);
+      }
+    }
+    res.setHeader("Content-Type", "text/plain; charset=utf-8");
+    return res.status(200).send(report.join("\n"));
+  }
+
+  let target = fullUrl.searchParams.get("url");
   if (!target) {
     return res.status(200).send("GD Proxy OK");
   }
@@ -44,10 +68,10 @@ module.exports = async function handler(req, res) {
   for await (const chunk of req) {
     chunks.push(chunk);
   }
-  const rawBody = chunks.length > 0 ? Buffer.concat(chunks) : undefined;
+  const bodyStr = chunks.length > 0 ? Buffer.concat(chunks).toString("utf8") : undefined;
 
   const headers = {
-    "User-Agent": "",
+    "User-Agent": UA,
     "Accept": "*/*",
   };
   if (req.method === "POST") {
@@ -60,7 +84,7 @@ module.exports = async function handler(req, res) {
         const upstream = await fetch(`${base}/${endpoint}${search}`, {
           method: req.method,
           headers,
-          body: req.method === "POST" ? rawBody : undefined,
+          body: req.method === "POST" ? bodyStr : undefined,
           redirect: "follow",
         });
 
@@ -83,7 +107,7 @@ module.exports = async function handler(req, res) {
     const upstream = await fetch(target, {
       method: req.method,
       headers,
-      body: req.method === "POST" ? rawBody : undefined,
+      body: req.method === "POST" ? bodyStr : undefined,
       redirect: "follow",
     });
     const buf = Buffer.from(await upstream.arrayBuffer());
