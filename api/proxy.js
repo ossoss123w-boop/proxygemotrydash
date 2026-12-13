@@ -54,7 +54,6 @@ module.exports = async function handler(req, res) {
     headers["Content-Type"] = "application/x-www-form-urlencoded";
   }
 
-  // Si es una petición .php de niveles/cuentas de GD, probar los GDPS públicos
   if (endpoint.endsWith(".php")) {
     for (const base of GDPS_BASES) {
       try {
@@ -80,7 +79,6 @@ module.exports = async function handler(req, res) {
     return res.status(200).send("-1");
   }
 
-  // Si es audio/música, pasarlo directo
   try {
     const upstream = await fetch(target, {
       method: req.method,
