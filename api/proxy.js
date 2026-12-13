@@ -1,12 +1,29 @@
 const GDPS_BASES = [
-  "https://gdpseditor.com/database",
   "https://gg000.ps.fhgdps.com/database",
   "https://stargdps24.ps.fhgdps.com/database",
   "https://tidals.ps.fhgdps.com/database",
-  "https://galaxygdps.ps.fhgdps.com/database",
+  "https://ps.fhgdps.com/gdps22/database",
+  "https://gdpseditor.com/database",
 ];
 
 const UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
+
+async function fetchFromGdps(base, endpoint, search, method, headers, bodyStr) {
+  const upstream = await fetch(`${base}/${endpoint}${search}`, {
+    method,
+    headers,
+    body: method === "POST" ? bodyStr : undefined,
+    redirect: "follow",
+    signal: AbortSignal.timeout(3500),
+  });
+  if (!upstream.ok) throw new Error(`HTTP ${upstream.status}`);
+  const buf = Buffer.from(await upstream.arrayBuffer());
+  const text = buf.toString("utf8").trim();
+  if (!text || text === "-1" || text.startsWith("<")) {
+    throw new Error("Empty or blocked");
+  }
+  return buf;
+}
 
 module.exports = async function handler(req, res) {
   res.setHeader("Access-Control-Allow-Origin", "*");
@@ -19,25 +36,26 @@ module.exports = async function handler(req, res) {
 
   const fullUrl = new URL(req.url, "http://localhost");
 
-  // Modo diagnóstico: abrir /api/proxy?test=1 en el navegador
   if (fullUrl.searchParams.get("test") === "1") {
-    const report = [];
-    for (const base of GDPS_BASES) {
-      try {
-        const r = await fetch(`${base}/getGJLevels21.php`, {
-          method: "POST",
-          headers: {
-            "User-Agent": UA,
-            "Content-Type": "application/x-www-form-urlencoded",
-          },
-          body: "secret=Wmfd2893gb7&type=4&page=0",
-        });
-        const txt = await r.text();
-        report.push(`[${r.status}] ${base} -> ${txt.slice(0, 45)}`);
-      } catch (e) {
-        report.push(`[ERR] ${base} -> ${e.message}`);
-      }
-    }
+    const report = await Promise.all(
+      GDPS_BASES.map(async (base) => {
+        try {
+          const r = await fetch(`${base}/getGJLevels21.php`, {
+            method: "POST",
+            headers: {
+              "User-Agent": UA,
+              "Content-Type": "application/x-www-form-urlencoded",
+            },
+            body: "secret=Wmfd2893gb7&type=4&page=0",
+            signal: AbortSignal.timeout(3500),
+          });
+          const txt = await r.text();
+          return `[${r.status}] ${base} -> ${txt.slice(0, 45)}`;
+        } catch (e) {
+          return `[ERR] ${base} -> ${e.name === "TimeoutError" ? "Timeout 3.5s" : e.message}`;
+        }
+      })
+    );
     res.setHeader("Content-Type", "text/plain; charset=utf-8");
     return res.status(200).send(report.join("\n"));
   }
@@ -79,28 +97,18 @@ module.exports = async function handler(req, res) {
   }
 
   if (endpoint.endsWith(".php")) {
-    for (const base of GDPS_BASES) {
-      try {
-        const upstream = await fetch(`${base}/${endpoint}${search}`, {
-          method: req.method,
-          headers,
-          body: req.method === "POST" ? bodyStr : undefined,
-          redirect: "follow",
-        });
-
-        if (upstream.ok) {
-          const buf = Buffer.from(await upstream.arrayBuffer());
-          const text = buf.toString("utf8").trim();
-          if (text && text !== "-1" && !text.startsWith("<")) {
-            res.setHeader("Content-Type", "text/plain; charset=utf-8");
-            return res.status(200).send(buf);
-          }
-        }
-      } catch {}
+    try {
+      const winnerBuf = await Promise.any(
+        GDPS_BASES.map((base) =>
+          fetchFromGdps(base, endpoint, search, req.method, headers, bodyStr)
+        )
+      );
+      res.setHeader("Content-Type", "text/plain; charset=utf-8");
+      return res.status(200).send(winnerBuf);
+    } catch {
+      res.setHeader("Content-Type", "text/plain; charset=utf-8");
+      return res.status(200).send("-1");
     }
-
-    res.setHeader("Content-Type", "text/plain; charset=utf-8");
-    return res.status(200).send("-1");
   }
 
   try {
@@ -109,6 +117,7 @@ module.exports = async function handler(req, res) {
       headers,
       body: req.method === "POST" ? bodyStr : undefined,
       redirect: "follow",
+      signal: AbortSignal.timeout(5000),
     });
     const buf = Buffer.from(await upstream.arrayBuffer());
     res.setHeader("Content-Type", upstream.headers.get("content-type") || "application/octet-stream");
