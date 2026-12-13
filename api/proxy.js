@@ -1,12 +1,8 @@
 const SERVERS = [
   { base: "https://www.boomlings.com/database", ua: "" },
-  { base: "https://gg000.ps.fhgdps.com", ua: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36" },
-  { base: "https://gg000.ps.fhgdps.com/database", ua: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36" },
-  { base: "https://stargdps24.ps.fhgdps.com", ua: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36" },
-  { base: "https://stargdps24.ps.fhgdps.com/database", ua: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36" },
-  { base: "https://tidals.ps.fhgdps.com", ua: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36" },
   { base: "https://gdps.dimisaio.be/database", ua: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36" },
   { base: "https://www.gdfun.net/database", ua: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36" },
+  { base: "https://gg000.ps.fhgdps.com", ua: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36" },
 ];
 
 async function tryServer(srv, endpoint, search, method, bodyStr) {
@@ -23,7 +19,7 @@ async function tryServer(srv, endpoint, search, method, bodyStr) {
     headers,
     body: method === "POST" ? bodyStr : undefined,
     redirect: "follow",
-    signal: AbortSignal.timeout(4000),
+    signal: AbortSignal.timeout(3500),
   });
 
   if (!upstream.ok) throw new Error(`HTTP ${upstream.status}`);
@@ -57,10 +53,10 @@ module.exports = async function handler(req, res) {
               "Content-Type": "application/x-www-form-urlencoded",
             },
             body: "secret=Wmfd2893gb7&type=4&page=0",
-            signal: AbortSignal.timeout(4000),
+            signal: AbortSignal.timeout(3500),
           });
           const txt = await r.text();
-          return `[${r.status}] ${srv.base} -> ${txt.slice(0, 50)}`;
+          return `[${r.status}] ${srv.base} -> ${txt.slice(0, 45)}`;
         } catch (e) {
           return `[ERR] ${srv.base} -> ${e.message}`;
         }
