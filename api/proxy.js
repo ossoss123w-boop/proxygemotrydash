@@ -1,9 +1,12 @@
 const GDPS_BASES = [
-  "https://gg000.ps.fhgdps.com/database",
-  "https://stargdps24.ps.fhgdps.com/database",
-  "https://tidals.ps.fhgdps.com/database",
-  "https://ps.fhgdps.com/gdps22/database",
-  "https://gdpseditor.com/database",
+  "https://ps.fhgdps.com/gdps22",
+  "https://ps.fhgdps.com/gg000",
+  "https://ps.fhgdps.com/stargdps24",
+  "https://ps.fhgdps.com/tidals",
+  "https://ps.fhgdps.com/galaxygdps",
+  "https://ps.fhgdps.com/ultimate22",
+  "https://ps.fhgdps.com/nexusgdps",
+  "https://ps.fhgdps.com/voidgdps",
 ];
 
 const UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
@@ -14,13 +17,13 @@ async function fetchFromGdps(base, endpoint, search, method, headers, bodyStr) {
     headers,
     body: method === "POST" ? bodyStr : undefined,
     redirect: "follow",
-    signal: AbortSignal.timeout(3500),
+    signal: AbortSignal.timeout(4000),
   });
   if (!upstream.ok) throw new Error(`HTTP ${upstream.status}`);
   const buf = Buffer.from(await upstream.arrayBuffer());
   const text = buf.toString("utf8").trim();
   if (!text || text === "-1" || text.startsWith("<")) {
-    throw new Error("Empty or blocked");
+    throw new Error("Blocked or empty");
   }
   return buf;
 }
@@ -47,12 +50,12 @@ module.exports = async function handler(req, res) {
               "Content-Type": "application/x-www-form-urlencoded",
             },
             body: "secret=Wmfd2893gb7&type=4&page=0",
-            signal: AbortSignal.timeout(3500),
+            signal: AbortSignal.timeout(4000),
           });
           const txt = await r.text();
-          return `[${r.status}] ${base} -> ${txt.slice(0, 45)}`;
+          return `[${r.status}] ${base} -> ${txt.slice(0, 50)}`;
         } catch (e) {
-          return `[ERR] ${base} -> ${e.name === "TimeoutError" ? "Timeout 3.5s" : e.message}`;
+          return `[ERR] ${base} -> ${e.message}`;
         }
       })
     );
